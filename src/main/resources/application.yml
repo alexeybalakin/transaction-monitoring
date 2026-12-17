@@ -1,0 +1,76 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: transaction-monitoring
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/transactions_db}
+    username: ${SPRING_DATASOURCE_USERNAME:rtm_user}
+    password: ${SPRING_DATASOURCE_PASSWORD:rtm_password}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+  kafka:
+    bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:localhost:9093}
+    consumer:
+      group-id: rtm-alert-processor
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+      properties:
+        spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JsonDeserializer
+        spring.json.value.default.type: com.rtm.streams.FraudAlertEvent
+        spring.json.trusted.packages: com.rtm.streams
+    streams:
+      application-id: rtm-fraud-detector
+      auto-startup: true
+      replication-factor: 1
+      properties:
+        num.stream.threads: 2
+        commit.interval.ms: 1000
+        state.cleanup.delay.ms: 60000
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: when_authorized
+
+logging:
+  level:
+    root: INFO
+    com.rtm: INFO
+    org.apache.kafka: WARN
+    org.springframework.kafka: INFO
+
+rtm:
+  connect-url: ${RTM_CONNECT_URL:http://localhost:8083}
+  connector-auto-register: ${RTM_CONNECTOR_AUTO_REGISTER:true}
+  connector:
+    name: rtm-transactions-connector
+    database-hostname: ${RTM_DB_HOST:localhost}
+    database-port: ${RTM_DB_PORT:5432}
+    database-name: transactions_db
+    database-user: ${SPRING_DATASOURCE_USERNAME:rtm_user}
+    database-password: ${SPRING_DATASOURCE_PASSWORD:rtm_password}
+    topic-prefix: rtm_server
+    table-include-list: public.transactions
+  rules:
+    high-amount-threshold: 5000.00
+    velocity-max-count: 5
+    velocity-max-amount: 15000.00
+    window-size: 5m
+    window-advance: 1m
